@@ -65,7 +65,7 @@ function Products({ user }) {
                         {products.map((product) => (
                             <div key={product._id} className="card product-card">
                                 <img
-                                    src={product.image || 'https://via.placeholder.com/400x300?text=Cake'}
+                                    src={product.image?.startsWith('http') ? product.image : `http://localhost:3001${product.image || '/placeholder.png'}`}
                                     alt={product.name}
                                     className="product-image"
                                 />

@@ -4,9 +4,6 @@ const API_URL = 'http://localhost:3001';
 
 const api = axios.create({
     baseURL: API_URL,
-    headers: {
-        'Content-Type': 'application/json',
-    },
 });
 
 // Add token to requests
@@ -22,6 +19,13 @@ export const authAPI = {
     register: (data) => api.post('/users/register', data),
     login: (data) => api.post('/users/login', data),
     setupAdmin: () => api.post('/users/setup-admin'),
+};
+
+export const categoryAPI = {
+    getAll: () => api.get('/categories'),
+    create: (data) => api.post('/categories', data),
+    update: (id, data) => api.put(`/categories/${id}`, data),
+    delete: (id) => api.delete(`/categories/${id}`),
 };
 
 export const productAPI = {
