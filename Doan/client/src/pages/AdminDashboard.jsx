@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { productAPI } from '../api';
+import api, { productAPI, categoryAPI } from '../api';
 
 function AdminDashboard() {
     const [products, setProducts] = useState([]);
+    const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
@@ -14,13 +15,32 @@ function AdminDashboard() {
         price: '',
         originalPrice: '',
         image: '',
+        imageFile: null,
         category: '',
         stock: '',
     });
 
+    const [activeTab, setActiveTab] = useState('products');
+    const [showCategoryModal, setShowCategoryModal] = useState(false);
+    const [editingCategory, setEditingCategory] = useState(null);
+    const [categoryFormData, setCategoryFormData] = useState({
+        name: '',
+        description: '',
+    });
+
     useEffect(() => {
         fetchProducts();
+        fetchCategories();
     }, []);
+
+    const fetchCategories = async () => {
+        try {
+            const response = await categoryAPI.getAll();
+            setCategories(response.data);
+        } catch (err) {
+            console.error('Failed to fetch categories');
+        }
+    };
 
     const fetchProducts = async () => {
         try {
@@ -46,11 +66,33 @@ function AdminDashboard() {
         setSuccess('');
 
         try {
+            const submitData = new FormData();
+            submitData.append('name', formData.name);
+            submitData.append('description', formData.description);
+            submitData.append('price', formData.price);
+            if (formData.originalPrice) submitData.append('originalPrice', formData.originalPrice);
+            submitData.append('category', formData.category);
+            submitData.append('stock', formData.stock);
+            
+            // If there's an existing image url and no new file, we could pass it or only pass file
+            if (formData.imageFile) {
+                submitData.append('image', formData.imageFile);
+            } else if (formData.image) {
+                submitData.append('image', formData.image);
+            }
+
+            // Also configure headers just in case
+            const config = {
+                headers: {
+                    'Content-Type': 'multipart/form-data'
+                }
+            };
+
             if (editingProduct) {
-                await productAPI.update(editingProduct._id, formData);
+                await api.put(`/products/${editingProduct._id}`, submitData, config);
                 setSuccess('Product updated successfully!');
             } else {
-                await productAPI.create(formData);
+                await api.post('/products', submitData, config);
                 setSuccess('Product created successfully!');
             }
             fetchProducts();
@@ -70,6 +112,7 @@ function AdminDashboard() {
             price: product.price,
             originalPrice: product.originalPrice || '',
             image: product.image,
+            imageFile: null,
             category: product.category,
             stock: product.stock,
         });
@@ -96,6 +139,7 @@ function AdminDashboard() {
             price: '',
             originalPrice: '',
             image: '',
+            imageFile: null,
             category: '',
             stock: '',
         });
@@ -107,6 +151,70 @@ function AdminDashboard() {
         setShowModal(true);
     };
 
+    const handleCategoryChange = (e) => {
+        setCategoryFormData({
+            ...categoryFormData,
+            [e.target.name]: e.target.value,
+        });
+    };
+
+    const handleCategorySubmit = async (e) => {
+        e.preventDefault();
+        setError('');
+        setSuccess('');
+
+        try {
+            if (editingCategory) {
+                await categoryAPI.update(editingCategory._id, categoryFormData);
+                setSuccess('Category updated successfully!');
+            } else {
+                await categoryAPI.create(categoryFormData);
+                setSuccess('Category created successfully!');
+            }
+            fetchCategories();
+            setShowCategoryModal(false);
+            resetCategoryForm();
+            setTimeout(() => setSuccess(''), 3000);
+        } catch (err) {
+            setError(err.response?.data?.message || 'Operation failed');
+        }
+    };
+
+    const handleCategoryEdit = (category) => {
+        setEditingCategory(category);
+        setCategoryFormData({
+            name: category.name,
+            description: category.description || '',
+        });
+        setShowCategoryModal(true);
+    };
+
+    const handleCategoryDelete = async (id) => {
+        if (!window.confirm('Are you sure you want to delete this category?')) return;
+
+        try {
+            await categoryAPI.delete(id);
+            setSuccess('Category deleted successfully!');
+            fetchCategories();
+            setTimeout(() => setSuccess(''), 3000);
+        } catch (err) {
+            setError('Failed to delete category');
+        }
+    };
+
+    const resetCategoryForm = () => {
+        setCategoryFormData({
+            name: '',
+            description: '',
+        });
+        setEditingCategory(null);
+    };
+
+    const openCreateCategoryModal = () => {
+        resetCategoryForm();
+        setShowCategoryModal(true);
+    };
+
     if (loading) {
         return <div className="spinner"></div>;
     }
@@ -116,20 +224,35 @@ function AdminDashboard() {
             <div className="container">
                 <div className="flex-between mb-3">
                     <h1 className="section-title" style={{ margin: 0 }}>Admin Dashboard</h1>
-                    <button onClick={openCreateModal} className="btn btn-primary">
-                        + Add Product
-                    </button>
+                    <div className="flex gap-1">
+                        <button onClick={() => setActiveTab('products')} className={`btn ${activeTab === 'products' ? 'btn-primary' : 'btn-secondary'}`}>
+                            Products
+                        </button>
+                        <button onClick={() => setActiveTab('categories')} className={`btn ${activeTab === 'categories' ? 'btn-primary' : 'btn-secondary'}`}>
+                            Categories
+                        </button>
+                        {activeTab === 'products' ? (
+                            <button onClick={openCreateModal} className="btn btn-primary" style={{ marginLeft: '1rem' }}>
+                                + Add Product
+                            </button>
+                        ) : (
+                            <button onClick={openCreateCategoryModal} className="btn btn-primary" style={{ marginLeft: '1rem' }}>
+                                + Add Category
+                            </button>
+                        )}
+                    </div>
                 </div>
 
                 {error && <div className="alert alert-error">{error}</div>}
                 {success && <div className="alert alert-success">{success}</div>}
 
-                <div className="grid grid-2">
+                {activeTab === 'products' ? (
+                    <div className="grid grid-2">
                     {products.map((product) => (
                         <div key={product._id} className="card">
                             <div className="flex gap-2">
                                 <img
-                                    src={product.image || 'https://via.placeholder.com/150'}
+                                    src={product.image?.startsWith('http') ? product.image : `http://localhost:3001${product.image || '/placeholder.png'}`}
                                     alt={product.name}
                                     style={{ width: '150px', height: '150px', objectFit: 'cover', borderRadius: 'var(--radius-md)' }}
                                 />
@@ -152,6 +275,24 @@ function AdminDashboard() {
                         </div>
                     ))}
                 </div>
+                ) : (
+                <div className="grid grid-2">
+                    {categories.map((cat) => (
+                        <div key={cat._id} className="card">
+                            <h3>{cat.name}</h3>
+                            <p className="text-secondary">{cat.description}</p>
+                            <div className="flex gap-1" style={{ marginTop: '1rem' }}>
+                                <button onClick={() => handleCategoryEdit(cat)} className="btn btn-secondary">
+                                    Edit
+                                </button>
+                                <button onClick={() => handleCategoryDelete(cat._id)} className="btn btn-danger">
+                                    Delete
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+                )}
 
                 {showModal && (
                     <div className="modal-overlay" onClick={() => setShowModal(false)}>
@@ -203,26 +344,41 @@ function AdminDashboard() {
                                     />
                                 </div>
                                 <div className="form-group">
-                                    <label className="form-label">Image URL</label>
+                                    <label className="form-label">Image Upload</label>
                                     <input
-                                        type="text"
-                                        name="image"
+                                        type="file"
+                                        name="imageFile"
                                         className="form-input"
-                                        value={formData.image}
-                                        onChange={handleChange}
-                                        required
+                                        accept="image/*"
+                                        onChange={(e) => setFormData({ ...formData, imageFile: e.target.files[0] })}
                                     />
+                                    {formData.image && !formData.imageFile && (
+                                        <div style={{ marginTop: '1rem' }}>
+                                            <p style={{ fontSize: '0.9rem', marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>Current Image:</p>
+                                            <img
+                                                src={formData.image?.startsWith('http') ? formData.image : `http://localhost:3001${formData.image}`}
+                                                alt="Current"
+                                                style={{ width: '120px', height: '120px', objectFit: 'cover', borderRadius: 'var(--radius-md)' }}
+                                            />
+                                        </div>
+                                    )}
                                 </div>
                                 <div className="form-group">
                                     <label className="form-label">Category</label>
-                                    <input
-                                        type="text"
+                                    <select
                                         name="category"
                                         className="form-input"
                                         value={formData.category}
                                         onChange={handleChange}
                                         required
-                                    />
+                                    >
+                                        <option value="" style={{ color: '#000' }}>Select a category</option>
+                                        {categories.map((cat) => (
+                                            <option key={cat._id} value={cat.name} style={{ color: '#000' }}>
+                                                {cat.name}
+                                            </option>
+                                        ))}
+                                    </select>
                                 </div>
                                 <div className="form-group">
                                     <label className="form-label">Stock</label>
@@ -242,6 +398,49 @@ function AdminDashboard() {
                                     <button
                                         type="button"
                                         onClick={() => setShowModal(false)}
+                                        className="btn btn-secondary"
+                                        style={{ flex: 1 }}
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+
+                {showCategoryModal && (
+                    <div className="modal-overlay" onClick={() => setShowCategoryModal(false)}>
+                        <div className="modal" onClick={(e) => e.stopPropagation()}>
+                            <h2 className="mb-2">{editingCategory ? 'Edit Category' : 'Add Category'}</h2>
+                            <form onSubmit={handleCategorySubmit}>
+                                <div className="form-group">
+                                    <label className="form-label">Category Name</label>
+                                    <input
+                                        type="text"
+                                        name="name"
+                                        className="form-input"
+                                        value={categoryFormData.name}
+                                        onChange={handleCategoryChange}
+                                        required
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Description</label>
+                                    <textarea
+                                        name="description"
+                                        className="form-textarea"
+                                        value={categoryFormData.description}
+                                        onChange={handleCategoryChange}
+                                    />
+                                </div>
+                                <div className="flex gap-1">
+                                    <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
+                                        {editingCategory ? 'Update' : 'Create'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowCategoryModal(false)}
                                         className="btn btn-secondary"
                                         style={{ flex: 1 }}
                                     >
