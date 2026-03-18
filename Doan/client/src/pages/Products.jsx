@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { productAPI, cartAPI } from '../api';
 
 function Products({ user }) {
@@ -64,12 +65,14 @@ function Products({ user }) {
                     <div className="grid grid-3">
                         {products.map((product) => (
                             <div key={product._id} className="card product-card">
-                                <img
-                                    src={product.image?.startsWith('http') ? product.image : `http://localhost:3001${product.image || '/placeholder.png'}`}
-                                    alt={product.name}
-                                    className="product-image"
-                                />
-                                <h3 className="product-title">{product.name}</h3>
+                                <Link to={`/product/${product._id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+                                    <img
+                                        src={product.image?.startsWith('http') ? product.image : `http://localhost:3001${product.image || '/placeholder.png'}`}
+                                        alt={product.name}
+                                        className="product-image"
+                                    />
+                                    <h3 className="product-title">{product.name}</h3>
+                                </Link>
                                 <p className="product-description">{product.description}</p>
                                 <div className="flex-between">
                                     <div>

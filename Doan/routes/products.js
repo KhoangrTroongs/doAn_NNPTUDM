@@ -47,12 +47,30 @@ router.get('/', async (req, res) => {
     }
 });
 
+// Get single product
+router.get('/:id', async (req, res) => {
+    try {
+        const product = await Product.findById(req.params.id);
+        if (!product) return res.status(404).json({ message: 'Product not found' });
+        res.json(product);
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+});
+
 // Admin: Add product
-router.post('/', auth, upload.single('image'), async (req, res) => {
+router.post('/', auth, upload.fields([{ name: 'image', maxCount: 1 }, { name: 'images', maxCount: 10 }]), async (req, res) => {
     if (req.user.role !== 'admin') return res.status(403).send('Admin only');
     const productData = { ...req.body };
-    if (req.file) {
-        productData.image = `/uploads/${req.file.filename}`;
+    if (req.files) {
+        // Main image
+        if (req.files.image && req.files.image.length > 0) {
+            productData.image = `/uploads/${req.files.image[0].filename}`;
+        }
+        // Gallery images
+        if (req.files.images && req.files.images.length > 0) {
+            productData.images = req.files.images.map(f => `/uploads/${f.filename}`);
+        }
     }
     const product = new Product(productData);
     try {
@@ -64,12 +82,28 @@ router.post('/', auth, upload.single('image'), async (req, res) => {
 });
 
 // Admin: Update product
-router.put('/:id', auth, upload.single('image'), async (req, res) => {
+router.put('/:id', auth, upload.fields([{ name: 'image', maxCount: 1 }, { name: 'images', maxCount: 10 }]), async (req, res) => {
     if (req.user.role !== 'admin') return res.status(403).send('Admin only');
     const productData = { ...req.body };
-    if (req.file) {
-        productData.image = `/uploads/${req.file.filename}`;
+    if (req.files) {
+        if (req.files.image && req.files.image.length > 0) {
+            productData.image = `/uploads/${req.files.image[0].filename}`;
+        }
+        if (req.files.images && req.files.images.length > 0) {
+            productData.images = req.files.images.map(f => `/uploads/${f.filename}`);
+        }
     }
+    
+    // Existing gallery images can be sent an array string
+    if (req.body.existingImages) {
+        try {
+            const parsedImages = JSON.parse(req.body.existingImages);
+            productData.images = (productData.images || []).concat(parsedImages);
+        } catch (e) {
+            // parse error
+        }
+    }
+
     try {
         const updatedProduct = await Product.findByIdAndUpdate(req.params.id, productData, { new: true });
         res.json(updatedProduct);

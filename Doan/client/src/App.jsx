@@ -7,6 +7,7 @@ import Register from './pages/Register';
 import Products from './pages/Products';
 import Cart from './pages/Cart';
 import AdminDashboard from './pages/AdminDashboard';
+import ProductDetails from './pages/ProductDetails';
 
 function App() {
     const [user, setUser] = useState(null);
@@ -53,6 +54,7 @@ function App() {
                         element={user ? <Navigate to="/" /> : <Register />}
                     />
                     <Route path="/products" element={<Products user={user} />} />
+                    <Route path="/product/:id" element={<ProductDetails user={user} />} />
                     <Route
                         path="/cart"
                         element={user && user.role === 'user' ? <Cart /> : <Navigate to="/login" />}
