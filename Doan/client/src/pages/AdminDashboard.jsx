@@ -15,7 +15,9 @@ function AdminDashboard() {
         price: '',
         originalPrice: '',
         image: '',
+        images: [],
         imageFile: null,
+        imageFiles: [],
         category: '',
         stock: '',
     });
@@ -81,6 +83,16 @@ function AdminDashboard() {
                 submitData.append('image', formData.image);
             }
 
+            // Append multiple gallery images
+            if (formData.imageFiles && formData.imageFiles.length > 0) {
+                formData.imageFiles.forEach(file => {
+                    submitData.append('images', file);
+                });
+            }
+            if (formData.images && formData.images.length > 0) {
+                submitData.append('existingImages', JSON.stringify(formData.images));
+            }
+
             // Also configure headers just in case
             const config = {
                 headers: {
@@ -112,7 +124,9 @@ function AdminDashboard() {
             price: product.price,
             originalPrice: product.originalPrice || '',
             image: product.image,
+            images: product.images || [],
             imageFile: null,
+            imageFiles: [],
             category: product.category,
             stock: product.stock,
         });
@@ -139,7 +153,9 @@ function AdminDashboard() {
             price: '',
             originalPrice: '',
             image: '',
+            images: [],
             imageFile: null,
+            imageFiles: [],
             category: '',
             stock: '',
         });
@@ -344,7 +360,7 @@ function AdminDashboard() {
                                     />
                                 </div>
                                 <div className="form-group">
-                                    <label className="form-label">Image Upload</label>
+                                    <label className="form-label">Cover Image Upload</label>
                                     <input
                                         type="file"
                                         name="imageFile"
@@ -354,12 +370,38 @@ function AdminDashboard() {
                                     />
                                     {formData.image && !formData.imageFile && (
                                         <div style={{ marginTop: '1rem' }}>
-                                            <p style={{ fontSize: '0.9rem', marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>Current Image:</p>
+                                            <p style={{ fontSize: '0.9rem', marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>Current Cover Image:</p>
                                             <img
                                                 src={formData.image?.startsWith('http') ? formData.image : `http://localhost:3001${formData.image}`}
                                                 alt="Current"
                                                 style={{ width: '120px', height: '120px', objectFit: 'cover', borderRadius: 'var(--radius-md)' }}
                                             />
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Gallery Images (Multiple)</label>
+                                    <input
+                                        type="file"
+                                        name="imageFiles"
+                                        className="form-input"
+                                        accept="image/*"
+                                        multiple
+                                        onChange={(e) => setFormData({ ...formData, imageFiles: Array.from(e.target.files) })}
+                                    />
+                                    {formData.images && formData.images.length > 0 && formData.imageFiles.length === 0 && (
+                                        <div style={{ marginTop: '1rem' }}>
+                                            <p style={{ fontSize: '0.9rem', marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>Current Gallery Images:</p>
+                                            <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.5rem' }}>
+                                                {formData.images.map((imgUrl, idx) => (
+                                                    <img
+                                                        key={idx}
+                                                        src={imgUrl?.startsWith('http') ? imgUrl : `http://localhost:3001${imgUrl}`}
+                                                        alt={`Gallery ${idx}`}
+                                                        style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: 'var(--radius-md)' }}
+                                                    />
+                                                ))}
+                                            </div>
                                         </div>
                                     )}
                                 </div>
